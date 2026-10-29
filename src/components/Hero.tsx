@@ -60,7 +60,7 @@ const Hero: React.FC<HeroProps> = ({ onSearch, onQuickLinkClick, isSearching }) 
       ))}
 
       {/* Content */}
-      <div className="relative z-10 h-full flex flex-col items-center justify-center px-8 text-center text-white">
+      <div className="relative z-10 h-full flex flex-col items-center justify-center pt-24 px-8 text-center text-white">
         <div className="mb-6 overflow-hidden">
           <span className="inline-block text-[8px] font-bold uppercase tracking-[0.4em] animate-slideUp text-white/90 drop-shadow-sm">
             The Pinnacle of Luxury Real Estate

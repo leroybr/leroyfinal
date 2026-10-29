@@ -23,5 +23,7 @@ export const ENV = {
   CONTACT_PHONE: "+56 9 9444 3591",
   CONTACT_EMAIL: "leroyresidence@gmail.com",
   INSTAGRAM_URL: "https://www.instagram.com/jlr_propiedades/",
-  INSTAGRAM_HANDLE: "@jlr_propiedades"
+  INSTAGRAM_HANDLE: "@jlr_propiedades",
+  FACEBOOK_NAME: "LeRoy Propiedades",
+  FACEBOOK_URL: "https://www.facebook.com/leroypropiedades"
 };

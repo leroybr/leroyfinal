@@ -168,38 +168,59 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({ property, onGoH
         </div>
       </div>
 
-      {/* Main Gallery Grid */}
-      <div className="max-w-7xl mx-auto px-8 mb-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6">
-          {/* Main Image */}
-          <div className="md:col-span-2 aspect-[4/3] md:aspect-auto md:h-[600px] overflow-hidden cursor-pointer border border-gray-100 shadow-xl" onClick={() => setSelectedImage(galleryImages[0])}>
+      {/* Main Gallery Grid: Dos Columnas (Foto Principal Izquierda + Cuadrícula de Otras Fotos Derecha) */}
+      <div className="max-w-7xl mx-auto px-6 md:px-8 mb-12">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+          {/* Columna 1: Imagen Principal Destacada */}
+          <div 
+            className="group relative aspect-[4/3] lg:aspect-auto lg:h-[590px] overflow-hidden cursor-pointer border border-gray-100 shadow-xl bg-gray-50" 
+            onClick={() => setSelectedImage(galleryImages[0])}
+          >
             <img 
               src={galleryImages[0]} 
-              className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105" 
+              className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105" 
               referrerPolicy="no-referrer" 
-              alt="Principal"
+              alt="Foto Principal"
             />
+            <div className="absolute top-4 left-4 bg-leroy-black/80 backdrop-blur-md text-white text-[9px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full shadow-lg">
+              Foto Principal
+            </div>
+            <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+              <span className="bg-white/95 text-leroy-black text-[10px] font-bold uppercase tracking-widest px-5 py-2.5 rounded-full shadow-2xl flex items-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7" /></svg>
+                Abrir Galería
+              </span>
+            </div>
           </div>
           
-          {/* Secondary Images Grid */}
-          <div className="md:col-span-2 grid grid-cols-2 gap-4 md:gap-6 relative">
+          {/* Columna 2: Cuadrícula en dos columnas con otras imágenes */}
+          <div className="grid grid-cols-2 gap-3 md:gap-4 relative h-auto lg:h-[590px]">
             {galleryImages.slice(1, 5).map((img, i) => (
-              <div key={i} className="aspect-[4/3] md:aspect-auto md:h-[288px] overflow-hidden cursor-pointer shadow-md border border-gray-50" onClick={() => setSelectedImage(img)}>
+              <div 
+                key={i} 
+                className="group relative aspect-[4/3] lg:aspect-auto lg:h-[287px] overflow-hidden cursor-pointer shadow-md border border-gray-100 bg-gray-50" 
+                onClick={() => setSelectedImage(img)}
+              >
                 <img 
                   src={img} 
-                  className="w-full h-full object-cover transition-transform duration-1000 hover:scale-110" 
+                  className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" 
                   referrerPolicy="no-referrer" 
-                  alt={`Galería ${i + 1}`}
+                  alt={`Otras fotos ${i + 1}`}
                 />
+                <div className="absolute inset-0 bg-black/15 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <span className="text-white text-[9px] font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity bg-black/60 px-3 py-1 rounded-full">
+                    Ver foto
+                  </span>
+                </div>
               </div>
             ))}
             {galleryImages.length > 5 && (
               <button 
                 onClick={() => setShowAllPhotos(true)}
-                className="absolute bottom-4 right-4 bg-white/90 backdrop-blur-md px-6 py-3 rounded-full shadow-xl text-[10px] font-bold uppercase tracking-widest text-leroy-black hover:bg-white transition-all hover:scale-105 border border-gray-100 flex items-center gap-2"
+                className="absolute bottom-4 right-4 bg-white/95 backdrop-blur-md px-5 py-2.5 rounded-full shadow-2xl text-[10px] font-bold uppercase tracking-widest text-leroy-black hover:bg-leroy-black hover:text-white transition-all hover:scale-105 border border-gray-200 flex items-center gap-2"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" /></svg>
-                Ver todas las fotos ({galleryImages.length})
+                Ver todas ({galleryImages.length} fotos)
               </button>
             )}
           </div>
@@ -425,21 +446,121 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({ property, onGoH
       )}
 
       {selectedImage && (
-        <div className="fixed inset-0 z-[200] bg-black/95 flex flex-col justify-center items-center p-4 md:p-20 cursor-zoom-out" onClick={() => setSelectedImage(null)}>
-          <button 
-            className="absolute top-6 right-6 text-white/50 hover:text-white transition-colors p-2"
-            onClick={() => setSelectedImage(null)}
-          >
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-          <div className="relative max-w-5xl w-full h-full flex items-center justify-center">
-            <img 
-              src={selectedImage} 
-              className="max-w-full max-h-full object-contain shadow-2xl ring-1 ring-white/10" 
-              referrerPolicy="no-referrer" 
-            />
+        <div 
+          className="fixed inset-0 z-[200] bg-black/95 backdrop-blur-md flex flex-col justify-between p-3 md:p-6 animate-fadeIn"
+          onClick={() => setSelectedImage(null)}
+        >
+          {/* Barra Superior */}
+          <div className="flex justify-between items-center text-white px-2 py-2 mb-2 border-b border-white/10 shrink-0" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center gap-3">
+              <span className="font-serif text-sm md:text-lg tracking-wider text-white truncate max-w-[200px] md:max-w-md">{property.title}</span>
+              <span className="text-[9px] md:text-[10px] uppercase font-bold tracking-widest text-leroy-orange bg-leroy-orange/15 px-2.5 py-1 rounded border border-leroy-orange/30">
+                Foto {Math.max(1, galleryImages.indexOf(selectedImage) + 1)} de {galleryImages.length}
+              </span>
+            </div>
+            <button 
+              onClick={() => setSelectedImage(null)}
+              className="flex items-center gap-2 text-white/70 hover:text-white px-3 py-1 rounded-full hover:bg-white/10 transition-all text-[10px] uppercase font-bold tracking-widest border border-white/10"
+            >
+              <span>Cerrar</span>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
           </div>
-          <p className="mt-4 text-white/40 text-[10px] font-bold uppercase tracking-widest">Haga clic en cualquier lugar para cerrar</p>
+
+          {/* Visor en Dos Columnas */}
+          <div 
+            className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6 overflow-hidden max-w-7xl w-full mx-auto"
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Columna 1 (Izquierda): Imagen Principal Grande con Flechas */}
+            <div className="lg:col-span-8 flex flex-col justify-center items-center relative bg-black/60 rounded-xl overflow-hidden border border-white/10 p-2 min-h-[300px]">
+              <div className="relative w-full h-full flex items-center justify-center">
+                <img 
+                  src={selectedImage} 
+                  className="max-w-full max-h-[70vh] object-contain shadow-2xl transition-all duration-300 ring-1 ring-white/10 rounded" 
+                  referrerPolicy="no-referrer" 
+                  alt="Vista ampliada"
+                />
+
+                {/* Flecha Anterior */}
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const idx = galleryImages.indexOf(selectedImage);
+                    const prevIdx = idx > 0 ? idx - 1 : galleryImages.length - 1;
+                    setSelectedImage(galleryImages[prevIdx]);
+                  }}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/70 hover:bg-leroy-orange text-white flex items-center justify-center transition-all shadow-xl hover:scale-110 border border-white/20"
+                  title="Foto anterior"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" /></svg>
+                </button>
+
+                {/* Flecha Siguiente */}
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const idx = galleryImages.indexOf(selectedImage);
+                    const nextIdx = idx < galleryImages.length - 1 ? idx + 1 : 0;
+                    setSelectedImage(galleryImages[nextIdx]);
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/70 hover:bg-leroy-orange text-white flex items-center justify-center transition-all shadow-xl hover:scale-110 border border-white/20"
+                  title="Foto siguiente"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" /></svg>
+                </button>
+              </div>
+
+              <div className="w-full text-center py-2 text-[9px] font-bold uppercase tracking-widest text-white/50">
+                Usa las flechas o haz clic en las fotos de la columna derecha para cambiar
+              </div>
+            </div>
+
+            {/* Columna 2 (Derecha): Cuadrícula en dos columnas con las otras fotos */}
+            <div className="lg:col-span-4 flex flex-col bg-[#111] rounded-xl border border-white/10 p-3 md:p-4 overflow-hidden h-[240px] lg:h-full">
+              <div className="flex justify-between items-center mb-2.5 pb-2 border-b border-white/10 shrink-0">
+                <span className="text-white text-[10px] font-bold uppercase tracking-widest">
+                  Otras Imágenes ({galleryImages.length})
+                </span>
+                <span className="text-[8px] uppercase tracking-widest text-leroy-orange">
+                  Clic para seleccionar
+                </span>
+              </div>
+
+              {/* Grid de 2 columnas de fotos */}
+              <div className="flex-1 overflow-y-auto pr-1 grid grid-cols-2 gap-2">
+                {galleryImages.map((img, idx) => {
+                  const isCurrent = img === selectedImage;
+                  return (
+                    <div 
+                      key={idx}
+                      onClick={() => setSelectedImage(img)}
+                      className={`group relative aspect-[4/3] rounded overflow-hidden cursor-pointer border-2 transition-all ${
+                        isCurrent 
+                          ? 'border-leroy-orange ring-2 ring-leroy-orange/50 scale-[0.98]' 
+                          : 'border-white/10 hover:border-white/40 opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      <img 
+                        src={img} 
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
+                        referrerPolicy="no-referrer"
+                        alt={`Foto ${idx + 1}`}
+                      />
+                      {isCurrent && (
+                        <div className="absolute top-1 right-1 bg-leroy-orange text-white text-[7px] font-black uppercase px-1.5 py-0.5 rounded shadow">
+                          Viendo
+                        </div>
+                      )}
+                      <div className="absolute bottom-1 left-1 bg-black/75 text-white text-[8px] font-bold px-1.5 py-0.5 rounded">
+                        #{idx + 1}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

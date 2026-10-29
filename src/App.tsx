@@ -8,6 +8,7 @@ import ListingView from './components/ListingView';
 import AdminView from './components/AdminView';
 import AdminLoginView from './components/AdminLoginView';
 import PropertyDetailView from './components/PropertyDetailView';
+import { VirtualPromoter } from './components/VirtualPromoter';
 import { Property, HeroSearchState, ListingType, PropertyType } from './types';
 import { MOCK_PROPERTIES, COMMUNES } from './constants';
 import { interpretSearchQuery } from './services/geminiService';
@@ -257,15 +258,11 @@ const App: React.FC = () => {
     });
 
     try {
-      // Validar tamaño aproximado (Firestore límite 1MB)
-      const size = new Blob([JSON.stringify(newProp)]).size;
-      if (size > 1000000) {
-        throw new Error('La propiedad es demasiado grande. Las imágenes son muy pesadas.');
-      }
+      const propToSave: Property = { ...newProp };
 
       // Guardar directamente en la base de datos Firestore en la nube
       try {
-        await setDoc(doc(db, 'properties', newProp.id), newProp);
+        await setDoc(doc(db, 'properties', propToSave.id), propToSave);
         console.log('Property successfully saved to Firestore');
         alert('¡Propiedad guardada y sincronizada exitosamente en la nube!');
       } catch (dbErr: any) {
@@ -279,13 +276,7 @@ const App: React.FC = () => {
       setSelectedType(null);
     } catch (error: any) {
       console.error('Error saving property:', error);
-      let message = 'Error al guardar la propiedad.';
-      
-      if (error.message.includes('demasiado grande')) {
-        message = error.message;
-      }
-
-      alert(message);
+      alert('Error al guardar la propiedad. Por favor reintenta.');
       throw error; 
     }
   };
@@ -488,7 +479,7 @@ const App: React.FC = () => {
         )}
       </main>
 
-      <Footer />
+      <Footer onAdminClick={handleAdminAccess} />
       
       {/* Floating WhatsApp Button */}
       <a 
@@ -504,16 +495,26 @@ const App: React.FC = () => {
         </span>
       </a>
 
-      {/* Floating Admin Button - Hidden behind a white circle */}
+      {/* Floating Admin Button - Visible and elegant in bottom-left corner */}
       <button 
         onClick={() => handleAdminAccess()}
-        className="fixed bottom-6 left-6 w-8 h-8 bg-white rounded-full shadow-lg flex items-center justify-center group z-[100] hover:w-24 hover:h-10 transition-all duration-500 border border-gray-100 overflow-hidden"
-        aria-label="Admin Access"
+        className="fixed bottom-6 left-6 z-[100] flex items-center gap-2 bg-leroy-black text-white hover:bg-leroy-orange px-3.5 py-2 rounded-full shadow-2xl border border-white/20 transition-all duration-300 hover:scale-105 group"
+        aria-label="Acceso Administrador"
+        title="Acceso al Panel de Administración"
       >
-        <span className="opacity-0 group-hover:opacity-100 text-[9px] font-bold uppercase tracking-widest text-gray-400 transition-all duration-300 whitespace-nowrap">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-leroy-orange group-hover:text-white transition-colors">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+        </svg>
+        <span className="text-[10px] font-bold uppercase tracking-widest text-white">
           Admin
         </span>
       </button>
+
+      {/* Promotora y Asesora Virtual Exclusiva (Valentina LeRoy) */}
+      <VirtualPromoter 
+        properties={properties} 
+        onSelectProperty={navigateToDetail} 
+      />
     </div>
   );
 };

@@ -1,7 +1,11 @@
 import React from 'react';
 import { ENV } from '../env';
 
-const Footer: React.FC = () => {
+interface FooterProps {
+  onAdminClick?: () => void;
+}
+
+const Footer: React.FC<FooterProps> = ({ onAdminClick }) => {
   const [firstName, ...restName] = ENV.APP_NAME.split(' ');
   const lastName = restName.join(' ');
 
@@ -52,9 +56,17 @@ const Footer: React.FC = () => {
           <p className="text-[10px] font-bold uppercase tracking-widest text-gray-300">
             © 2024 {ENV.APP_NAME}. Todos los derechos reservados.
           </p>
-          <div className="flex gap-4">
-            <a href="https://www.instagram.com/jlr_propiedades/" target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold uppercase tracking-widest text-gray-400 hover:text-leroy-orange transition-colors">Instagram</a>
-            <a href="https://www.facebook.com/profile.php?id=100064006366934" target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold uppercase tracking-widest text-gray-400 hover:text-blue-600 transition-colors">Facebook</a>
+          <div className="flex flex-wrap gap-4 md:gap-6 items-center">
+            <a href={ENV.INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold uppercase tracking-widest text-gray-400 hover:text-leroy-orange transition-colors">Instagram {ENV.INSTAGRAM_HANDLE}</a>
+            <a href={ENV.FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold uppercase tracking-widest text-gray-400 hover:text-blue-600 transition-colors">Facebook {ENV.FACEBOOK_NAME}</a>
+            {onAdminClick && (
+              <button 
+                onClick={onAdminClick}
+                className="text-[10px] font-bold uppercase tracking-widest text-gray-400 hover:text-leroy-orange transition-colors border-l border-gray-200 pl-4"
+              >
+                Panel Administrador
+              </button>
+            )}
           </div>
         </div>
       </div>

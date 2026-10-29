@@ -12,9 +12,6 @@ export default defineConfig(({ mode }) => {
   return {
     base: './', // Esto solo sirve para que la web no se vea en blanco, no cambia el diseño.
     plugins: [react(), tailwindcss()],
-    define: {
-      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY || ""),
-    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
