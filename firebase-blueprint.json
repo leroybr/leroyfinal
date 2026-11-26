@@ -6,6 +6,12 @@
       "type": "object",
       "properties": {
         "id": { "type": "string" },
+        "code": {
+          "type": "string",
+          "description": "Alphanumeric property reference code (max 7 characters)",
+          "maxLength": 7,
+          "pattern": "^[A-Z0-9]{1,7}$"
+        },
         "title": { "type": "string" },
         "subtitle": { "type": "string" },
         "location": { "type": "string" },

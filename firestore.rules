@@ -49,6 +49,7 @@ service cloud.firestore {
     function isValidProperty(data) {
       return data.keys().hasAll(['id', 'title', 'location', 'price', 'currency', 'imageUrl', 'type', 'listingType']) &&
              data.id is string &&
+             (!('code' in data) || (data.code is string && data.code.size() >= 1 && data.code.size() <= 7 && data.code.matches('^[A-Z0-9]{1,7}$'))) &&
              data.title is string &&
              data.location is string &&
              data.price is number &&

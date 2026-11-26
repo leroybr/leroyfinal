@@ -14,18 +14,13 @@ const Hero: React.FC<HeroProps> = ({ onSearch, onQuickLinkClick, isSearching }) 
 
   const slides = [
     {
-      image: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=1920&auto=format&fit=crop',
+      image: '/assets/aistudio/10-Industrial-style-contemporary-house-two-story-facade-with-a-gabled-roof-brick-sections-with-large-glass-panels-steel-and-brick-construction-roof-2_31436bb1.jpg',
       title: 'Bienvenido LeRoy Residence',
       subtitle: 'Propiedades en Venta'
     },
     {
-      image: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=1920&auto=format&fit=crop',
+      image: '/assets/aistudio/Captura_de_pantalla_2026-11-24_124518_ec07166c.jpg',
       title: '¿Quieres comprar una propiedad?',
-      subtitle: 'Propiedades en Venta'
-    },
-    {
-      image: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=1920&auto=format&fit=crop',
-      title: 'Bienvenidos',
       subtitle: 'Propiedades en Venta'
     }
   ];
@@ -53,9 +48,10 @@ const Hero: React.FC<HeroProps> = ({ onSearch, onQuickLinkClick, isSearching }) 
           <img 
             src={slide.image} 
             alt={slide.title} 
-            className="w-full h-full object-cover scale-105 animate-slowZoom"
+            className="w-full h-full object-cover object-[center_42%] scale-105 animate-slowZoom"
             referrerPolicy="no-referrer"
           />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/20 to-black/45 pointer-events-none" />
         </div>
       ))}
 

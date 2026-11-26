@@ -239,17 +239,25 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({ property, onGoH
               <h1 className="font-serif text-4xl text-leroy-black mb-2 leading-tight">{property.title}</h1>
               
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-leroy-black font-medium mb-2">
-                <span>{property.bedrooms} Habitaciones</span>
-                <span className="text-gray-300">•</span>
-                <span>{property.bathrooms} Baños</span>
-                <span className="text-gray-300">•</span>
+                {property.bedrooms > 0 && (
+                  <>
+                    <span>{property.bedrooms} Habitaciones</span>
+                    <span className="text-gray-300">•</span>
+                  </>
+                )}
+                {property.bathrooms > 0 && (
+                  <>
+                    <span>{property.bathrooms} Baños</span>
+                    <span className="text-gray-300">•</span>
+                  </>
+                )}
                 <span>{property.area} Sqm</span>
-                {property.landArea && (
+                {property.landArea ? (
                   <>
                     <span className="text-gray-300">•</span>
                     <span>{property.landArea} Sqm lot</span>
                   </>
-                )}
+                ) : null}
               </div>
 
               <div className="flex items-center text-sm font-medium text-[#008489] mb-3">

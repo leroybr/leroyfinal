@@ -1,14 +1,18 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { SearchFilters } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
-
 export async function interpretSearchQuery(query: string): Promise<SearchFilters> {
   if (!query || query.trim().length < 3) return {};
 
+  const apiKey = process.env.GEMINI_API_KEY || (import.meta as any).env?.VITE_GEMINI_API_KEY;
+  if (!apiKey) {
+    return { location: query };
+  }
+
   try {
+    const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-3.8-flash",
       contents: `Interpreta la siguiente búsqueda de propiedades de lujo y extrae filtros en formato JSON: "${query}". 
       Busca ubicación, precio mínimo, precio máximo y número de habitaciones.`,
       config: {

@@ -10,7 +10,7 @@ const __dirname = path.dirname(__filename);
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   return {
-    base: './', // Esto solo sirve para que la web no se vea en blanco, no cambia el diseño.
+    base: '/',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

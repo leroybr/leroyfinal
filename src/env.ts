@@ -25,5 +25,5 @@ export const ENV = {
   INSTAGRAM_URL: "https://www.instagram.com/jlr_propiedades/",
   INSTAGRAM_HANDLE: "@jlr_propiedades",
   FACEBOOK_NAME: "LeRoy Propiedades",
-  FACEBOOK_URL: "https://www.facebook.com/leroypropiedades"
+  FACEBOOK_URL: "https://www.facebook.com/profile.php?id=61588824210885"
 };

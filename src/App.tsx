@@ -154,7 +154,6 @@ const App: React.FC = () => {
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [isConfirmingLogout, setIsConfirmingLogout] = useState(false);
   const [showContactForm, setShowContactForm] = useState(false);
-  const [showIntro, setShowIntro] = useState(true);
   const contactTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
 
   const handleContactHover = (show: boolean) => {
@@ -171,13 +170,6 @@ const App: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowIntro(false);
-    }, 2500); // Intro lasts 2.5 seconds (faster)
-    return () => clearTimeout(timer);
-  }, []);
-
   // Guardar en localStorage como respaldo secundario
   useEffect(() => {
     if (isInitialLoadDone && properties.length > 0) {
@@ -192,21 +184,52 @@ const App: React.FC = () => {
 
   const handleSearch = async (searchState: HeroSearchState) => {
     setIsSearching(true);
+    const normalizeText = (txt: string) =>
+      (txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    const extractLocalMatch = (rawQuery: string) => {
+      const normalized = normalizeText(rawQuery);
+      const matchedCommune = COMMUNES.find(c => normalized.includes(normalizeText(c)));
+      let matchedType: PropertyType | null = null;
+      if (normalized.includes('local') || normalized.includes('comercial')) {
+        matchedType = PropertyType.COMMERCIAL;
+      } else if (normalized.includes('bodega')) {
+        matchedType = PropertyType.WAREHOUSE;
+      } else if (normalized.includes('casa')) {
+        matchedType = PropertyType.HOUSE;
+      } else if (normalized.includes('departamento') || normalized.includes('depto')) {
+        matchedType = PropertyType.APARTMENT;
+      } else if (normalized.includes('terreno')) {
+        matchedType = PropertyType.LAND;
+      } else if (normalized.includes('parcela')) {
+        matchedType = PropertyType.PARCEL;
+      }
+      return { matchedCommune, matchedType };
+    };
+
     try {
       const filters = await interpretSearchQuery(searchState.location);
       console.log('Filtros interpretados por IA:', filters);
-      
-      if (filters.location) {
+
+      const { matchedCommune, matchedType } = extractLocalMatch(searchState.location);
+      if (matchedCommune) {
+        setSelectedCommunes([matchedCommune]);
+      } else if (filters.location && filters.location !== searchState.location) {
         setSelectedCommunes([filters.location]);
+      } else if (searchState.location.trim() && !matchedType) {
+        setSelectedCommunes([searchState.location.trim()]);
+      } else {
+        setSelectedCommunes([]);
       }
-      
+
       setListingCategory('all');
-      setSelectedType(null);
+      setSelectedType(matchedType);
       setView('real_estate');
     } catch (error) {
       console.error('Error en búsqueda:', error);
-      setSelectedCommunes([searchState.location]);
-      setSelectedType(null);
+      const { matchedCommune, matchedType } = extractLocalMatch(searchState.location);
+      setSelectedCommunes(matchedCommune ? [matchedCommune] : (searchState.location.trim() && !matchedType ? [searchState.location.trim()] : []));
+      setSelectedType(matchedType);
       setView('real_estate');
     } finally {
       setIsSearching(false);
@@ -360,28 +383,6 @@ const App: React.FC = () => {
         <meta property="og:type" content="website" />
         <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
-      {showIntro && (
-        <div className="fixed inset-0 z-[200] bg-white flex flex-col items-center justify-center text-center px-8">
-          <div className="max-w-2xl">
-            <h2 className="text-leroy-black font-serif text-3xl md:text-4xl mb-6 font-medium leading-[1.1] animate-slideInRight tracking-tight">
-              Bienvenido LeRoy Residence
-            </h2>
-            <div className="flex justify-center gap-4 mb-8 animate-fadeIn text-leroy-black font-bold uppercase tracking-[0.4em] text-[8px] md:text-[9px] opacity-60">
-              <span>Vender</span>
-              <span className="text-leroy-orange">•</span>
-              <span>Comprar</span>
-              <span className="text-leroy-orange">•</span>
-              <span>Arrendar</span>
-            </div>
-            <p className="text-leroy-orange font-serif italic text-xl md:text-2xl animate-fadeIn">
-              Propiedades en Venta
-            </p>
-          </div>
-          <div className="absolute bottom-12 w-32 h-px bg-leroy-black/10 overflow-hidden">
-            <div className="h-full bg-leroy-orange animate-progress" />
-          </div>
-        </div>
-      )}
       <Header 
         onNavigate={handleNavigate} 
         currentView={getHeaderView()} 
@@ -390,28 +391,22 @@ const App: React.FC = () => {
       />
       
       <main className="flex-grow">
-        {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-32 animate-fadeIn">
-            <div className="w-12 h-12 border-2 border-leroy-orange border-t-transparent rounded-full animate-spin mb-4" />
-            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gray-400">Cargando Propiedades...</p>
+        {loadError && (
+          <div className="bg-orange-50 text-leroy-orange text-[10px] font-bold uppercase tracking-widest py-2 px-8 text-center animate-fadeIn">
+            {loadError}
           </div>
-        ) : (
+        )}
+
+        {view === 'home' && (
           <>
-            {loadError && (
-              <div className="bg-orange-50 text-leroy-orange text-[10px] font-bold uppercase tracking-widest py-2 px-8 text-center animate-fadeIn">
-                {loadError}
-              </div>
-            )}
-            {view === 'home' && (
-              <>
-                <Hero 
-                  onSearch={handleSearch} 
-                  onQuickLinkClick={handleQuickLink} 
-                  isSearching={isSearching} 
-                />
-                <ReelSection />
-              </>
-            )}
+            <Hero 
+              onSearch={handleSearch} 
+              onQuickLinkClick={handleQuickLink} 
+              isSearching={isSearching} 
+            />
+            <ReelSection />
+          </>
+        )}
 
             {view === 'real_estate' && (
               <ListingView 
@@ -475,8 +470,6 @@ const App: React.FC = () => {
                 onGoHome={() => setView('home')} 
               />
             )}
-          </>
-        )}
       </main>
 
       <Footer onAdminClick={handleAdminAccess} />
@@ -514,6 +507,8 @@ const App: React.FC = () => {
       <VirtualPromoter 
         properties={properties} 
         onSelectProperty={navigateToDetail} 
+        currentView={view}
+        currentProperty={selectedProperty}
       />
     </div>
   );

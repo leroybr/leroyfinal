@@ -2,12 +2,14 @@ import { Property, PropertyType, ListingType } from './types';
 
 export const COMMUNES = [
   'Concepción',
-  'San Pedro de la Paz'
+  'San Pedro de la Paz',
+  'Talcahuano'
 ];
 
 export const MOCK_PROPERTIES: Property[] = [
   {
     id: 'espectacular-1',
+    code: 'LRCV101',
     title: 'Residencia San Pedro del Valle',
     subtitle: 'Arquitectura orgánica y vistas ininterrumpidas al lago',
     location: 'San Pedro de la Paz, Chile',
@@ -35,6 +37,7 @@ export const MOCK_PROPERTIES: Property[] = [
   },
   {
     id: '1',
+    code: 'LRCV102',
     title: 'Villa Moderna Lonco',
     subtitle: 'Lujo costero redefinido en el sector más exclusivo',
     location: 'Concepción, Chile',
@@ -54,6 +57,7 @@ export const MOCK_PROPERTIES: Property[] = [
   },
   {
     id: 'cl-1',
+    code: 'LRCV103',
     title: 'Casa Estilo Georgiano en Idahue',
     subtitle: 'Tradición y elegancia en San Pedro',
     location: 'San Pedro de la Paz, Chile',
@@ -73,6 +77,7 @@ export const MOCK_PROPERTIES: Property[] = [
   },
   {
     id: 'dept-peninsula',
+    code: 'LRDV101',
     title: 'Departamento Exclusivo 3D Península',
     subtitle: 'Diseño vanguardista con finas terminaciones frente a la laguna',
     location: 'San Pedro de la Paz, Chile',
@@ -91,6 +96,7 @@ export const MOCK_PROPERTIES: Property[] = [
   },
   {
     id: 'house-quinta',
+    code: 'LRCV104',
     title: 'Residencia de Autor Quinta Junge',
     subtitle: 'Arquitectura contemporánea y máxima privacidad',
     location: 'Concepción, Chile',
@@ -110,6 +116,7 @@ export const MOCK_PROPERTIES: Property[] = [
   },
   {
     id: 'dept-duplex',
+    code: 'LRDV102',
     title: 'Penthouse Duplex Pedro de Valdivia',
     subtitle: 'Espacios dobles y terraza con quincho privado',
     location: 'Concepción, Chile',
@@ -128,6 +135,7 @@ export const MOCK_PROPERTIES: Property[] = [
   },
   {
     id: 'rent-1',
+    code: 'LRDA101',
     title: 'Penthouse de Lujo en Concepción',
     subtitle: 'Vistas panorámicas y terminaciones de primer nivel',
     location: 'Concepción, Chile',
@@ -146,6 +154,7 @@ export const MOCK_PROPERTIES: Property[] = [
   },
   {
     id: 'terreno-1',
+    code: 'LRTV101',
     title: 'Terreno Industrial San Pedro',
     subtitle: 'Ubicación estratégica con gran potencial',
     location: 'San Pedro de la Paz, Chile',
@@ -165,6 +174,7 @@ export const MOCK_PROPERTIES: Property[] = [
   },
   {
     id: 'parcela-1',
+    code: 'LRPV101',
     title: 'Parcela de Agrado Lonco',
     subtitle: 'Naturaleza y tranquilidad a minutos de la ciudad',
     location: 'Concepción, Chile',
@@ -181,5 +191,45 @@ export const MOCK_PROPERTIES: Property[] = [
     description: 'Hermosa parcela con bosque nativo y vista al río. El lugar perfecto para construir tu casa soñada.',
     amenities: ['Bosque Nativo', 'Vista al Río'],
     isPremium: false
+  },
+  {
+    id: 'bodega-talcahuano-1',
+    code: 'LRBA101',
+    title: 'Centro Logístico & Bodega Industrial Talcahuano',
+    subtitle: 'Excelente conectividad portuaria, gran altura útil y patio de maniobras',
+    location: 'Talcahuano, Chile',
+    price: 380,
+    currency: 'UF',
+    imageUrl: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=1200&auto=format&fit=crop',
+    bedrooms: 0,
+    bathrooms: 4,
+    area: 1200,
+    landArea: 2500,
+    parking: 8,
+    type: PropertyType.WAREHOUSE,
+    listingType: ListingType.RENT,
+    description: 'Moderna bodega y centro de distribución en sector industrial estratégico de Talcahuano. Conexión directa a autopistas y terminales portuarios, portones para camiones de alto tonelaje, energía trifásica, oficinas administrativas y seguridad 24/7.',
+    amenities: ['Acceso Camiones', 'Energía Trifásica', 'Seguridad 24/7', 'Oficinas', 'Andén de Carga', 'Patio de Maniobras'],
+    isPremium: true
+  },
+  {
+    id: 'local-talcahuano-1',
+    code: 'LRLA101',
+    title: 'Local Comercial & Showroom Brisas del Sol',
+    subtitle: 'Vitrina de alto flujo frente a avenida principal en Talcahuano',
+    location: 'Talcahuano, Chile',
+    price: 145,
+    currency: 'UF',
+    imageUrl: 'https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=1200&auto=format&fit=crop',
+    bedrooms: 0,
+    bathrooms: 3,
+    area: 340,
+    landArea: 480,
+    parking: 6,
+    type: PropertyType.COMMERCIAL,
+    listingType: ListingType.RENT,
+    description: 'Amplio local comercial y showroom de doble altura con vitrina perimetral de termopanel, climatización, área de recepción, privados ejecutivos y estacionamientos exclusivos para clientes en el polo comercial más dinámico de Talcahuano.',
+    amenities: ['Vitrina Doble Altura', 'Estacionamiento Clientes', 'Climatización', 'Seguridad 24/7', 'Acceso Universal'],
+    isPremium: true
   }
 ];

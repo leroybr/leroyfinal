@@ -1,9 +1,17 @@
 import React, { useState } from 'react';
 import { Property, PropertyType, ListingType } from '../types';
-import { Plus, X, Download, Share2, Globe, Edit, Trash2, Search, Bed, Bath, Car, Maximize, LogOut, User, Copy, Instagram, Facebook, MessageCircle } from 'lucide-react';
+import { Plus, X, Download, Share2, Globe, Edit, Trash2, Search, Bed, Bath, Car, Maximize, LogOut, User, Copy, Instagram, Facebook, MessageCircle, Hash, RefreshCw, Check } from 'lucide-react';
 import { COMMUNES } from '../constants';
-import { auth, db } from '../firebase';
+import { ENV } from '../env';
+import { auth, db, loginWithGoogle } from '../firebase';
 import { doc, getDocFromServer } from 'firebase/firestore';
+import {
+  MAX_PROPERTY_CODE_LENGTH,
+  sanitizePropertyCode,
+  isValidPropertyCode,
+  generatePropertyCode,
+  getEffectivePropertyCode
+} from '../utils/propertyCode';
 
 interface AdminViewProps {
   properties: Property[];
@@ -28,6 +36,7 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
   
   const currentUser = auth.currentUser;
   const initialFormState = {
+    code: '',
     title: '',
     subtitle: '',
     location: COMMUNES[0],
@@ -49,8 +58,18 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
   };
 
   const [formData, setFormData] = useState(initialFormState);
+  const [isCodeManuallyEdited, setIsCodeManuallyEdited] = useState(false);
+  const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
+  const [isAssigningCodes, setIsAssigningCodes] = useState(false);
   const [isCloudConnected, setIsCloudConnected] = useState<boolean | null>(null);
   const [isTestingConnection, setIsTestingConnection] = useState(false);
+  const [fbPageConfigured, setFbPageConfigured] = useState<boolean | null>(null);
+  const [isPublishingFb, setIsPublishingFb] = useState(false);
+  const [fbPublishResult, setFbPublishResult] = useState<{ postUrl: string } | null>(null);
+  const [fbPublishError, setFbPublishError] = useState<string | null>(null);
+  const [fbQuickCopyFeedback, setFbQuickCopyFeedback] = useState(false);
+  const [autoPublishFacebook, setAutoPublishFacebook] = useState(true);
+  const [fbAutoBanner, setFbAutoBanner] = useState<{ type: 'success' | 'info' | 'error'; text: string; postUrl?: string } | null>(null);
 
   const checkCloudConnection = async () => {
     setIsTestingConnection(true);
@@ -68,7 +87,113 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
 
   React.useEffect(() => {
     checkCloudConnection();
+    fetch('/api/facebook/status')
+      .then(res => res.json())
+      .then(data => setFbPageConfigured(Boolean(data?.configured)))
+      .catch(() => setFbPageConfigured(false));
   }, []);
+
+  React.useEffect(() => {
+    setFbPublishResult(null);
+    setFbPublishError(null);
+    setFbQuickCopyFeedback(false);
+  }, [sharingProperty?.id]);
+
+  const buildPropertyCaption = (p: Property) => {
+    const code = getEffectivePropertyCode(p);
+    return `✨ NUEVA PROPIEDAD DISPONIBLE ✨
+🏷️ Código: ${code}
+
+🏡 ${p.title}
+📍 ${p.location}
+💰 ${p.currency} ${p.price.toLocaleString()}
+
+📏 DETALLES DE LA PROPIEDAD:
+• Superficie: ${p.area} m²${p.landArea ? `\n• Superficie Terreno: ${p.landArea} m²` : ''}${p.bedrooms > 0 ? `\n• Dormitorios: ${p.bedrooms}` : ''}${p.bathrooms > 0 ? `\n• Baños: ${p.bathrooms}` : ''}${p.parking ? `\n• Estacionamientos: ${p.parking}` : ''}
+
+⭐ AMENIDADES & ATRIBUTOS:
+${(p.amenities || []).map(a => `• ${a}`).join('\n')}
+
+👉 Ver todas las fotos y agendar visita aquí:
+🔗 ${shareDomain}/?property=${p.id}
+
+#LeRoyPropiedades #LeRoyResidence #BienesRaices #PropiedadesDeLujo #Inmobiliaria`;
+  };
+
+  const handleDirectFacebookPublish = async (p: Property) => {
+    setIsPublishingFb(true);
+    setFbPublishError(null);
+    setFbPublishResult(null);
+
+    try {
+      let activeUser = auth.currentUser;
+      if (!activeUser) {
+        const result = await loginWithGoogle();
+        activeUser = result.user;
+      }
+
+      const idToken = await activeUser.getIdToken();
+      const response = await fetch('/api/facebook/publish', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${idToken}`
+        },
+        body: JSON.stringify({
+          message: buildPropertyCaption(p),
+          link: `${shareDomain}/?property=${p.id}`,
+          imageUrl: p.imageUrl
+        })
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        setFbPublishError(data?.error || 'No se pudo publicar automáticamente en Facebook.');
+        if (data?.needsConfiguration) {
+          setFbPageConfigured(false);
+        }
+        return;
+      }
+
+      setFbPublishResult({ postUrl: data.postUrl || ENV.FACEBOOK_URL });
+    } catch (err: any) {
+      setFbPublishError(err?.message || 'Error al intentar publicar directamente en Facebook.');
+    } finally {
+      setIsPublishingFb(false);
+    }
+  };
+
+  const handleDownloadMainPhoto = async (p: Property) => {
+    const code = getEffectivePropertyCode(p);
+    const filename = `${code}-${p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30)}.jpg`;
+    try {
+      if (p.imageUrl.startsWith('data:')) {
+        const a = document.createElement('a');
+        a.href = p.imageUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+      }
+      const res = await fetch(p.imageUrl);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      const a = document.createElement('a');
+      a.href = p.imageUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.click();
+    }
+  };
 
   // Draft System: Load draft on mount
   React.useEffect(() => {
@@ -83,6 +208,16 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
     }
   }, [editingPropertyId]);
 
+  // Auto-generar código único de máx. 7 caracteres al crear nueva propiedad
+  React.useEffect(() => {
+    if (activeTab === 'add' && !editingPropertyId && !isCodeManuallyEdited) {
+      const autoCode = generatePropertyCode(formData.type, formData.listingType, properties);
+      if (formData.code !== autoCode) {
+        setFormData(prev => ({ ...prev, code: autoCode }));
+      }
+    }
+  }, [activeTab, editingPropertyId, formData.type, formData.listingType, isCodeManuallyEdited, properties]);
+
   // Draft System: Save draft on change (solo metadatos para nunca agotar la memoria del navegador)
   React.useEffect(() => {
     if (activeTab === 'add' && !editingPropertyId) {
@@ -90,6 +225,7 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
       if (hasContent) {
         try {
           const textOnlyDraft = {
+            code: formData.code,
             title: formData.title,
             subtitle: formData.subtitle,
             location: formData.location,
@@ -199,10 +335,31 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedCode = sanitizePropertyCode(formData.code) || generatePropertyCode(
+      formData.type,
+      formData.listingType,
+      properties,
+      editingPropertyId || undefined
+    );
+
+    if (!isValidPropertyCode(cleanedCode)) {
+      alert('El código debe ser alfanumérico (A-Z, 0-9) de máximo 7 dígitos.');
+      return;
+    }
+
+    const duplicateProp = properties.find(
+      p => p.id !== editingPropertyId && getEffectivePropertyCode(p) === cleanedCode
+    );
+    if (duplicateProp) {
+      alert(`El código "${cleanedCode}" ya está asignado a "${duplicateProp.title}". Usa otro código o presiona Generar.`);
+      return;
+    }
+
     setIsProcessingImages(true);
     try {
       const newProperty: Property = {
         id: editingPropertyId || Date.now().toString(),
+        code: cleanedCode,
         title: formData.title,
         subtitle: formData.subtitle,
         location: `${formData.location.split(',')[0]}, Chile`,
@@ -223,6 +380,9 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
         videoUrl: formData.videoUrl
       };
       
+      const wasEditing = Boolean(editingPropertyId);
+      setFbAutoBanner(null);
+
       await onAddProperty(newProperty);
       
       try {
@@ -231,8 +391,56 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
 
       setFormData(initialFormState);
       setEditingPropertyId(null);
+      setIsCodeManuallyEdited(false);
       setSaveSuccess(true);
       setActiveTab('list');
+
+      if (!wasEditing && autoPublishFacebook) {
+        if (fbPageConfigured) {
+          try {
+            let activeUser = auth.currentUser;
+            if (!activeUser) {
+              const result = await loginWithGoogle();
+              activeUser = result.user;
+            }
+            const idToken = await activeUser.getIdToken();
+            const fbRes = await fetch('/api/facebook/publish', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${idToken}`
+              },
+              body: JSON.stringify({
+                message: buildPropertyCaption(newProperty),
+                link: `${shareDomain}/?property=${newProperty.id}`,
+                imageUrl: newProperty.imageUrl
+              })
+            });
+            const fbData = await fbRes.json();
+            if (fbRes.ok) {
+              setFbAutoBanner({
+                type: 'success',
+                text: '¡Propiedad publicada automáticamente en tu página de Facebook LeRoy Propiedades!',
+                postUrl: fbData.postUrl || ENV.FACEBOOK_URL
+              });
+            } else {
+              setFbAutoBanner({
+                type: 'error',
+                text: fbData?.error || 'Se guardó en la web, pero no se pudo publicar automáticamente en Facebook.'
+              });
+              setSharingProperty(newProperty);
+            }
+          } catch (fbErr: any) {
+            setFbAutoBanner({
+              type: 'error',
+              text: fbErr?.message || 'Se guardó en la web. Usa el botón de abajo para publicarla en Facebook.'
+            });
+            setSharingProperty(newProperty);
+          }
+        } else {
+          setSharingProperty(newProperty);
+        }
+      }
       
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (error) {
@@ -244,7 +452,9 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
 
   const handleEdit = (p: Property) => {
     setEditingPropertyId(p.id);
+    setIsCodeManuallyEdited(true);
     setFormData({
+      code: p.code ? sanitizePropertyCode(p.code) : getEffectivePropertyCode(p),
       title: p.title,
       subtitle: p.subtitle,
       location: p.location.split(',')[0],
@@ -269,7 +479,9 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
 
   const handleDuplicate = (p: Property) => {
     setEditingPropertyId(null); // Es una nueva propiedad
+    setIsCodeManuallyEdited(false);
     setFormData({
+      code: generatePropertyCode(p.type, p.listingType, properties),
       title: `${p.title} (Copia)`,
       subtitle: p.subtitle,
       location: p.location.split(',')[0],
@@ -292,10 +504,35 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
     setActiveTab('add');
   };
 
-  const filteredProperties = properties.filter(p => 
-    p.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    p.location.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const propertiesWithoutSavedCode = properties.filter(p => !sanitizePropertyCode(p.code));
+
+  const handleAssignMissingCodes = async () => {
+    if (propertiesWithoutSavedCode.length === 0) return;
+    setIsAssigningCodes(true);
+    try {
+      const runningList = [...properties];
+      for (const prop of propertiesWithoutSavedCode) {
+        const assignedCode = generatePropertyCode(prop.type, prop.listingType, runningList, prop.id);
+        const updatedProp: Property = { ...prop, code: assignedCode };
+        const idx = runningList.findIndex(item => item.id === prop.id);
+        if (idx !== -1) runningList[idx] = updatedProp;
+        await onAddProperty(updatedProp);
+      }
+    } finally {
+      setIsAssigningCodes(false);
+    }
+  };
+
+  const filteredProperties = properties.filter(p => {
+    const term = searchTerm.toLowerCase().trim();
+    if (!term) return true;
+    const propCode = getEffectivePropertyCode(p).toLowerCase();
+    return (
+      p.title.toLowerCase().includes(term) ||
+      p.location.toLowerCase().includes(term) ||
+      propCode.includes(term)
+    );
+  });
 
   const handleForceUpdate = () => {
     if (confirm('¿Deseas forzar una actualización del sistema? Esto limpiará la memoria temporal y recargará todos los datos de la nube.')) {
@@ -358,6 +595,7 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
             setActiveTab('add');
             if (editingPropertyId) {
               setEditingPropertyId(null);
+              setIsCodeManuallyEdited(false);
               // Only reset if we were editing, to allow draft loading for new properties
               const savedDraft = localStorage.getItem('leroy_property_draft');
               if (savedDraft) {
@@ -369,6 +607,8 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
               } else {
                 setFormData(initialFormState);
               }
+            } else {
+              setIsCodeManuallyEdited(false);
             }
           }}
           className={`pb-4 text-[10px] font-bold uppercase tracking-[0.2em] transition-all ${activeTab === 'add' ? 'text-black border-b-2 border-black' : 'text-gray-400'}`}
@@ -390,11 +630,47 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
               Propiedad guardada con éxito en la base de datos
             </div>
           )}
+          {fbAutoBanner && (
+            <div className={`text-xs py-3.5 px-5 border flex items-center justify-between gap-3 ${
+              fbAutoBanner.type === 'success'
+                ? 'bg-blue-50 border-blue-200 text-blue-900'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+            }`}>
+              <span className="font-medium">{fbAutoBanner.text}</span>
+              {fbAutoBanner.postUrl && (
+                <a
+                  href={fbAutoBanner.postUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold underline whitespace-nowrap"
+                >
+                  Ver en Facebook
+                </a>
+              )}
+            </div>
+          )}
+          {propertiesWithoutSavedCode.length > 0 && (
+            <div className="bg-amber-50/80 border border-amber-200 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-amber-900">
+                <strong className="uppercase tracking-wider text-[10px] block">Sistema de Códigos Activo</strong>
+                Hay {propertiesWithoutSavedCode.length} propiedad(es) sin código guardado permanentemente en la nube.
+              </div>
+              <button
+                type="button"
+                disabled={isAssigningCodes}
+                onClick={handleAssignMissingCodes}
+                className="bg-leroy-black hover:bg-leroy-orange text-white px-4 py-2 text-[9px] font-bold uppercase tracking-widest transition-colors whitespace-nowrap disabled:opacity-50"
+              >
+                {isAssigningCodes ? 'Asignando...' : `Asignar Códigos (${propertiesWithoutSavedCode.length})`}
+              </button>
+            </div>
+          )}
+
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
             <input 
               type="text"
-              placeholder="Buscar por título o ubicación..."
+              placeholder="Buscar por código (ej: LRCV101), título o ubicación..."
               className="w-full pl-12 pr-4 py-3 bg-gray-50 border-none outline-none text-sm focus:ring-1 focus:ring-black transition-all"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
@@ -402,12 +678,35 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
           </div>
 
           <div className="grid grid-cols-1 gap-4">
-            {filteredProperties.map(p => (
+            {filteredProperties.map(p => {
+              const propCode = getEffectivePropertyCode(p);
+              return (
               <div key={p.id} className="flex items-center gap-6 p-4 border border-gray-100 hover:border-black transition-all group">
                 <div className="w-24 h-24 bg-gray-100 flex-shrink-0 overflow-hidden border-2 border-leroy-orange">
                   <img src={p.imageUrl} alt={p.title} className="w-full h-full object-cover" />
                 </div>
                 <div className="flex-grow">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(propCode);
+                        setCopiedCodeId(p.id);
+                        setTimeout(() => setCopiedCodeId(null), 1500);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-leroy-black text-white hover:bg-leroy-orange text-[10px] font-mono font-bold tracking-widest rounded-sm transition-colors"
+                      title="Copiar código de propiedad"
+                    >
+                      <Hash size={10} />
+                      <span>{propCode}</span>
+                      {copiedCodeId === p.id && <Check size={10} className="text-emerald-300" />}
+                    </button>
+                    {!sanitizePropertyCode(p.code) && (
+                      <span className="text-[8px] font-bold uppercase tracking-widest text-amber-600 bg-amber-50 px-1.5 py-0.5 border border-amber-200">
+                        Sugerido
+                      </span>
+                    )}
+                  </div>
                   <h3 className="font-serif text-lg">{p.title}</h3>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">{p.location}</p>
                   <p className="text-[10px] font-bold text-leroy-orange mt-1">{p.currency} {p.price.toLocaleString()}</p>
@@ -448,7 +747,8 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
                     </button>
                   </div>
               </div>
-            ))}
+              );
+            })}
             {filteredProperties.length === 0 && (
               <div className="text-center py-12 border border-dashed border-gray-200">
                 <p className="text-sm text-gray-400">No se encontraron propiedades.</p>
@@ -465,6 +765,65 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
               {editingPropertyId ? 'Modificar Publicación' : 'Información Pública'}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2 md:col-span-2 bg-gray-50/70 p-4 border border-gray-100">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 flex items-center gap-1.5">
+                    <Hash size={12} className="text-leroy-orange" />
+                    Código Alfanumérico (Máx. {MAX_PROPERTY_CODE_LENGTH} dígitos)
+                  </label>
+                  <span className="text-[10px] font-mono text-gray-400">
+                    {formData.code.length}/{MAX_PROPERTY_CODE_LENGTH} caracteres
+                  </span>
+                </div>
+                <div className="flex gap-2 items-center">
+                  <input 
+                    required
+                    type="text"
+                    maxLength={MAX_PROPERTY_CODE_LENGTH}
+                    placeholder="Ej: LRCV101"
+                    className="flex-grow bg-white border border-gray-200 px-3 py-2.5 font-mono text-sm font-bold tracking-[0.2em] uppercase outline-none focus:border-black transition-colors"
+                    value={formData.code}
+                    onChange={e => {
+                      setIsCodeManuallyEdited(true);
+                      setFormData({ ...formData, code: sanitizePropertyCode(e.target.value) });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const generated = generatePropertyCode(
+                        formData.type,
+                        formData.listingType,
+                        properties,
+                        editingPropertyId || undefined
+                      );
+                      setIsCodeManuallyEdited(false);
+                      setFormData({ ...formData, code: generated });
+                    }}
+                    className="flex items-center gap-1.5 px-4 py-2.5 bg-leroy-black text-white hover:bg-leroy-orange text-[10px] font-bold uppercase tracking-widest transition-colors shrink-0"
+                    title="Generar código único automáticamente"
+                  >
+                    <RefreshCw size={12} />
+                    <span>Generar</span>
+                  </button>
+                </div>
+                {(() => {
+                  const clean = sanitizePropertyCode(formData.code);
+                  const conflict = clean ? properties.find(p => p.id !== editingPropertyId && getEffectivePropertyCode(p) === clean) : null;
+                  if (conflict) {
+                    return (
+                      <p className="text-[11px] text-red-600 font-medium">
+                        ⚠️ Este código ya pertenece a "{conflict.title}". Elige otro o presiona "Generar".
+                      </p>
+                    );
+                  }
+                  return (
+                    <p className="text-[10px] text-gray-400">
+                      Código interno para identificar la propiedad y usarlo en portales inmobiliarios (Portal Inmobiliario, TocToc, etc.). Solo letras y números (A-Z, 0-9), máx. 7 caracteres.
+                    </p>
+                  );
+                })()}
+              </div>
               <div className="space-y-2">
                 <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Título</label>
                 <input 
@@ -486,7 +845,7 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Comuna</label>
+                <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Comuna o Sector</label>
                 <select 
                   required
                   className="w-full border-b border-gray-200 py-3 outline-none focus:border-black transition-colors bg-transparent"
@@ -494,6 +853,9 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
                   onChange={e => setFormData({...formData, location: e.target.value})}
                 >
                   {COMMUNES.map(c => <option key={c} value={c}>{c}</option>)}
+                  {formData.location && !COMMUNES.includes(formData.location) && (
+                    <option value={formData.location}>{formData.location}</option>
+                  )}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -559,10 +921,12 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
                           <div className="flex gap-4 text-gray-600">
                             {!landMode && (
                               <>
-                                <div className="flex items-center gap-1.5">
-                                  <Bed size={14} className={textColor} />
-                                  <span className="text-[10px] font-bold">{formData.bedrooms}</span>
-                                </div>
+                                {Number(formData.bedrooms) > 0 && (
+                                  <div className="flex items-center gap-1.5">
+                                    <Bed size={14} className={textColor} />
+                                    <span className="text-[10px] font-bold">{formData.bedrooms}</span>
+                                  </div>
+                                )}
                                 <div className="flex items-center gap-1.5">
                                   <Bath size={14} className={textColor} />
                                   <span className="text-[10px] font-bold">{formData.bathrooms}</span>
@@ -645,7 +1009,11 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Dorm.</label>
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                    {(formData.type === PropertyType.WAREHOUSE || formData.type === PropertyType.COMMERCIAL)
+                      ? 'Dorm. / Privados (0 si no aplica)'
+                      : 'Dorm.'}
+                  </label>
                   <input type="number" className="w-full border-b border-gray-200 py-3 outline-none focus:border-black transition-colors" value={formData.bedrooms} onChange={e => setFormData({...formData, bedrooms: e.target.value})} />
                 </div>
                 <div className="space-y-2">
@@ -724,6 +1092,27 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
             </div>
           </section>
 
+          {!editingPropertyId && (
+            <div className="bg-blue-50/60 border border-blue-100 p-4 space-y-2">
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoPublishFacebook}
+                  onChange={e => setAutoPublishFacebook(e.target.checked)}
+                />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-800 flex items-center gap-2">
+                  <Facebook size={14} className="text-[#1877F2]" />
+                  Publicar también en Facebook (LeRoy Propiedades)
+                </span>
+              </label>
+              <p className="text-[11px] text-gray-600 leading-relaxed pl-6">
+                {fbPageConfigured
+                  ? 'Conectado automáticamente a tu página de Facebook (ID 61588824210885). Al guardar la propiedad se publicará directo ahí.'
+                  : 'Página vinculada (ID 61588824210885). Para envío 100% automático sin abrir Facebook, guarda FACEBOOK_PAGE_ACCESS_TOKEN en Secrets / .env; mientras tanto, al guardar se abrirá el asistente listo para pegar el link en tu página.'}
+              </p>
+            </div>
+          )}
+
           <button 
             type="submit"
             disabled={isProcessingImages}
@@ -761,12 +1150,110 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
             <p className="text-xs text-gray-400 mb-6">{sharingProperty.location}</p>
 
             <div className="space-y-6">
-              {/* Alerta de Educación */}
-              <div className="bg-amber-50/70 border-l-2 border-leroy-orange p-4 text-[13px] text-gray-700 leading-relaxed">
-                <span className="font-bold text-gray-900 block mb-1">💡 ¿Cómo funciona publicar en redes sociales?</span>
-                Por seguridad y privacidad, <strong>ni Instagram ni Facebook permiten que una página externa publique de forma automática</strong> en tu perfil. 
-                Hemos diseñado un sistema que genera tus links reales y descripciones listas para copiar!
-              </div>
+              {fbPageConfigured ? (
+                /* Publicación Automática Directa (cuando hay Token Meta configurado en servidor) */
+                <div className="bg-blue-50/70 border border-blue-200 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Facebook size={16} className="text-[#1877F2]" />
+                      <span className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                        Publicar directo en LeRoy Propiedades
+                      </span>
+                    </div>
+                    <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">
+                      Conexión Lista
+                    </span>
+                  </div>
+
+                  <p className="text-[12px] text-gray-700 leading-relaxed">
+                    Envía la foto principal, descripción, código y enlace directamente a tu página de Facebook <strong>LeRoy Propiedades</strong> sin tener que abrir Facebook manualmente.
+                  </p>
+
+                  <button
+                    type="button"
+                    disabled={isPublishingFb}
+                    onClick={() => handleDirectFacebookPublish(sharingProperty)}
+                    className="w-full flex items-center justify-center gap-2 bg-[#1877F2] hover:bg-[#1565C0] disabled:opacity-60 text-white py-3 px-4 text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
+                  >
+                    <Facebook size={16} />
+                    <span>
+                      {isPublishingFb
+                        ? 'Publicando directo en LeRoy Propiedades...'
+                        : 'Publicar Ahora en LeRoy Propiedades (Directo)'}
+                    </span>
+                  </button>
+
+                  {fbPublishResult && (
+                    <div className="bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 flex items-center justify-between gap-2">
+                      <span className="font-semibold">¡Publicado correctamente en tu página de Facebook!</span>
+                      <a
+                        href={fbPublishResult.postUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline font-bold whitespace-nowrap"
+                      >
+                        Ver publicación
+                      </a>
+                    </div>
+                  )}
+
+                  {fbPublishError && (
+                    <div className="bg-red-50 border border-red-200 p-3 text-[11px] text-red-700 leading-relaxed">
+                      {fbPublishError}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* Flujo Instantáneo Sin Tokens ni Configuraciones Técnicas */
+                <div className="bg-blue-50/70 border border-blue-200 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Facebook size={16} className="text-[#1877F2]" />
+                      <span className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                        Publicar en LeRoy Propiedades (Sin configurar nada)
+                      </span>
+                    </div>
+                    <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-blue-100 text-[#1877F2]">
+                      Listo para usar
+                    </span>
+                  </div>
+
+                  <p className="text-[12px] text-gray-700 leading-relaxed">
+                    Con un clic copiamos el texto completo con el código y el link, y abrimos tu página <strong>LeRoy Propiedades</strong> lista para pegar y publicar.
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <a
+                      href={ENV.FACEBOOK_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        navigator.clipboard.writeText(buildPropertyCaption(sharingProperty));
+                        setFbQuickCopyFeedback(true);
+                      }}
+                      className="flex items-center justify-center gap-2 bg-[#1877F2] hover:bg-[#1565C0] text-white py-3 px-4 text-xs font-bold uppercase tracking-wider transition-colors shadow-sm text-center"
+                    >
+                      <Facebook size={16} />
+                      <span>Copiar Texto y Abrir LeRoy Propiedades</span>
+                    </a>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadMainPhoto(sharingProperty)}
+                      className="flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-800 border border-gray-300 py-3 px-4 text-xs font-bold uppercase tracking-wider transition-colors"
+                    >
+                      <Download size={15} />
+                      <span>Descargar Foto Principal</span>
+                    </button>
+                  </div>
+
+                  {fbQuickCopyFeedback && (
+                    <div className="bg-emerald-50 border border-emerald-200 p-3 text-[11px] text-emerald-800 leading-relaxed">
+                      <strong>¡Texto y enlace copiados!</strong> En tu página <strong>LeRoy Propiedades</strong> haz clic en <em>"¿Qué estás pensando?"</em>, presiona <strong>Pegar</strong>, adjunta la foto si la descargaste y toca <strong>Publicar</strong>.
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Selector de dirección web / dominio */}
               <div className="bg-gray-50 border border-gray-100 p-4 space-y-2">
@@ -800,10 +1287,10 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
 
               {/* OPCIONES DE ACCIÓN RÁPIDA */}
               <div className="space-y-3">
-                <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 block">Acciones Rápidas Disponibles</label>
+                <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 block">Opciones Manuales / Alternativas</label>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Botón Facebook Directo */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {/* Botón Facebook Directo (Compartir enlace) */}
                   <a
                     href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`${shareDomain}/?property=${sharingProperty.id}`)}`}
                     target="_blank"
@@ -811,18 +1298,29 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
                     className="flex items-center justify-center gap-2 bg-[#1877F2] hover:bg-[#1565C0] text-white py-3 px-4 text-xs font-bold uppercase tracking-wider transition-colors"
                   >
                     <Facebook size={16} />
-                    Publicar en Facebook
+                    Compartir en Facebook
+                  </a>
+
+                  {/* Botón Ir directo a su página de Facebook */}
+                  <a
+                    href={ENV.FACEBOOK_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 bg-white hover:bg-blue-50 text-[#1877F2] border border-[#1877F2] py-3 px-4 text-xs font-bold uppercase tracking-wider transition-colors"
+                  >
+                    <Facebook size={16} />
+                    Ir a mi Facebook
                   </a>
 
                   {/* Botón WhatsApp Directo */}
                   <a
-                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`✨ NUEVA PROPIEDAD DISPONIBLE ✨\n\n🏡 *${sharingProperty.title}*\n📍 ${sharingProperty.location}\n💰 *${sharingProperty.currency} ${sharingProperty.price.toLocaleString()}*\n\n📐 *Detalles:* ${sharingProperty.area} m² | ${sharingProperty.bedrooms} dorms | ${sharingProperty.bathrooms} baños\n\n👉 Ver fotos y agenda una visita aquí:\n${shareDomain}/?property=${sharingProperty.id}`)}`}
+                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`✨ NUEVA PROPIEDAD DISPONIBLE ✨\n🏷️ Código: ${getEffectivePropertyCode(sharingProperty)}\n\n🏡 *${sharingProperty.title}*\n📍 ${sharingProperty.location}\n💰 *${sharingProperty.currency} ${sharingProperty.price.toLocaleString()}*\n\n📐 *Detalles:* ${sharingProperty.area} m² | ${sharingProperty.bedrooms} dorms | ${sharingProperty.bathrooms} baños\n\n👉 Ver fotos y agenda una visita aquí:\n${shareDomain}/?property=${sharingProperty.id}`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1FBE57] text-white py-3 px-4 text-xs font-bold uppercase tracking-wider transition-colors"
                   >
                     <MessageCircle size={16} />
-                    Compartir en WhatsApp
+                    WhatsApp
                   </a>
                 </div>
               </div>
@@ -865,6 +1363,7 @@ const AdminView: React.FC<AdminViewProps> = (props) => {
                 
                 <div className="bg-gray-50 p-4 font-mono text-[11px] whitespace-pre-wrap max-h-40 overflow-y-auto border border-gray-100 rounded leading-relaxed text-gray-600">
 {`✨ NUEVA PROPIEDAD DISPONIBLE ✨
+🏷️ Código: ${getEffectivePropertyCode(sharingProperty)}
 
 🏡 ${sharingProperty.title}
 📍 ${sharingProperty.location}
@@ -888,7 +1387,8 @@ ${sharingProperty.amenities.map(a => `• ${a}`).join('\n')}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button 
                     onClick={() => {
-                      const text = `✨ NUEVA PROPIEDAD DISPONIBLE ✨\n\n🏡 ${sharingProperty.title}\n📍 ${sharingProperty.location}\n💰 ${sharingProperty.currency} ${sharingProperty.price.toLocaleString()}\n\n📏 DETALLES DE LA PROPIEDAD:\n• Superficie: ${sharingProperty.area} m² ${sharingProperty.landArea ? `\n• Superficie Terreno: ${sharingProperty.landArea} m²` : ''}\n• Dormitorios: ${sharingProperty.bedrooms}\n• Baños: ${sharingProperty.bathrooms}\n${sharingProperty.parking ? `• Estacionamientos: ${sharingProperty.parking}\n` : ''}\n⭐ AMENIDADES & ATRIBUTOS:\n${sharingProperty.amenities.map(a => `• ${a}`).join('\n')}\n\n¡Haz clic en el enlace de nuestra biografía o entra aquí para ver todas las fotos y agendar una visita! 👇\n🔗 ${shareDomain}/?property=${sharingProperty.id}\n\n#LeRoyResidence #BienesRaices #PropiedadesDeLujo #Inmobiliaria`;
+                      const code = getEffectivePropertyCode(sharingProperty);
+                      const text = `✨ NUEVA PROPIEDAD DISPONIBLE ✨\n🏷️ Código: ${code}\n\n🏡 ${sharingProperty.title}\n📍 ${sharingProperty.location}\n💰 ${sharingProperty.currency} ${sharingProperty.price.toLocaleString()}\n\n📏 DETALLES DE LA PROPIEDAD:\n• Superficie: ${sharingProperty.area} m² ${sharingProperty.landArea ? `\n• Superficie Terreno: ${sharingProperty.landArea} m²` : ''}\n• Dormitorios: ${sharingProperty.bedrooms}\n• Baños: ${sharingProperty.bathrooms}\n${sharingProperty.parking ? `• Estacionamientos: ${sharingProperty.parking}\n` : ''}\n⭐ AMENIDADES & ATRIBUTOS:\n${sharingProperty.amenities.map(a => `• ${a}`).join('\n')}\n\n¡Haz clic en el enlace de nuestra biografía o entra aquí para ver todas las fotos y agendar una visita! 👇\n🔗 ${shareDomain}/?property=${sharingProperty.id}\n\n#LeRoyResidence #BienesRaices #PropiedadesDeLujo #Inmobiliaria`;
                       navigator.clipboard.writeText(text);
                       alert('¡Descripción generada y copiada con éxito! Ahora puedes pegarla directamente en tus publicaciones.');
                     }}
@@ -917,9 +1417,9 @@ ${sharingProperty.amenities.map(a => `• ${a}`).join('\n')}
                   <div className="bg-gray-50/50 p-4 border border-gray-100">
                     <span className="font-bold text-black uppercase tracking-wider block mb-1 text-[10px]">Para Facebook:</span>
                     <ol className="list-decimal list-inside space-y-1">
-                      <li>Haz clic arriba en <strong>"Publicar en Facebook"</strong>.</li>
-                      <li>Se abrirá Facebook automáticamente con el link ya cargado.</li>
-                      <li>Escribe lo que quieras o pega la descripción y dale a publicar. ¡Listo!</li>
+                      <li>Presiona <strong>"Copiar Descripción + Link"</strong>.</li>
+                      <li>Haz clic en <strong>"Ir a mi Facebook"</strong> (abre tu página directamente) o en <strong>"Compartir en Facebook"</strong>.</li>
+                      <li>Pega la descripción en tu publicación, adjunta las fotos si lo deseas y dale a publicar. ¡Listo!</li>
                     </ol>
                   </div>
 
@@ -951,7 +1451,7 @@ const MarketingSection: React.FC<{ properties: Property[], onAddProperty: (p: Pr
   <description>Propiedades de Lujo en Chile</description>
   ${properties.map(p => `
   <listing>
-    <home_listing_id>${p.id}</home_listing_id>
+    <home_listing_id>${getEffectivePropertyCode(p)}</home_listing_id>
     <name>${p.title}</name>
     <description>${p.description}</description>
     <address format="simple">
@@ -959,7 +1459,7 @@ const MarketingSection: React.FC<{ properties: Property[], onAddProperty: (p: Pr
       <component name="country">Chile</component>
     </address>
     <price>${p.price} ${p.currency}</price>
-    <url>${window.location.origin}/property/${p.id}</url>
+    <url>${window.location.origin}/?property=${p.id}</url>
     <image>
       <url>${p.imageUrl}</url>
     </image>
@@ -1040,11 +1540,21 @@ const MarketingSection: React.FC<{ properties: Property[], onAddProperty: (p: Pr
         <h2 className="text-[10px] font-bold uppercase tracking-[0.3em] text-orange-500 mb-6">Sincronización con Portales (Feeds)</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="p-6 border border-gray-100 bg-gray-50/50 space-y-4">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="p-2 bg-blue-100 text-blue-600 rounded">
-                <Globe size={20} />
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-blue-100 text-blue-600 rounded">
+                  <Globe size={20} />
+                </div>
+                <h3 className="font-serif text-xl">Facebook (LeRoy Propiedades) & Instagram</h3>
               </div>
-              <h3 className="font-serif text-xl">Facebook (LeRoy Propiedades) & Instagram</h3>
+              <a
+                href={ENV.FACEBOOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[9px] font-bold uppercase tracking-widest text-blue-600 hover:underline whitespace-nowrap"
+              >
+                Abrir Página
+              </a>
             </div>
             <p className="text-xs text-gray-500 leading-relaxed">
               Usa este link en tu "Catálogo de Bienes Raíces" de Facebook Business Suite (Meta Commerce Manager) para que tus propiedades de <strong>LeRoy Propiedades</strong> se actualicen solas.
@@ -1147,12 +1657,28 @@ const MarketingSection: React.FC<{ properties: Property[], onAddProperty: (p: Pr
               <div className="aspect-video w-full overflow-hidden mb-4 bg-gray-50 border border-gray-100">
                 <img src={p.imageUrl} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
               </div>
-              <h3 className="font-serif text-lg mb-4 truncate">{p.title}</h3>
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <h3 className="font-serif text-lg truncate">{p.title}</h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = getEffectivePropertyCode(p);
+                    navigator.clipboard.writeText(code);
+                    alert(`Código ${code} copiado para pegar en portales`);
+                  }}
+                  className="inline-flex items-center gap-1 text-[9px] font-mono font-bold bg-leroy-black hover:bg-leroy-orange text-white px-2 py-0.5 shrink-0 transition-colors"
+                  title="Copiar código para portales de propiedades"
+                >
+                  <Copy size={10} />
+                  <span>{getEffectivePropertyCode(p)}</span>
+                </button>
+              </div>
               
               <div className="space-y-3">
                 <button 
                   onClick={() => {
-                    const text = `✨ ¡NUEVA OPORTUNIDAD! ✨\n\n🏡 ${p.title}\n📍 ${p.location}\n💰 ${p.currency} ${p.price.toLocaleString()}\n\n💎 ${p.bedrooms} Dormitorios • ${p.bathrooms} Baños • ${p.area}m²\n\n📩 Contáctanos para agendar tu visita exclusiva.\n\n#LeRoyResidence #VentaPropiedades #LujoChile #RealEstateChile #${p.location.split(',')[0].replace(/\s/g, '')} #ReelsRealEstate\n\n🔗 Ver más detalles: ${window.location.origin}/property/${p.id}`;
+                    const code = getEffectivePropertyCode(p);
+                    const text = `✨ ¡NUEVA OPORTUNIDAD! ✨\n🏷️ Código: ${code}\n\n🏡 ${p.title}\n📍 ${p.location}\n💰 ${p.currency} ${p.price.toLocaleString()}\n\n💎 ${p.bedrooms} Dormitorios • ${p.bathrooms} Baños • ${p.area}m²\n\n📩 Comenta INFO o contáctanos indicando el código ${code} para agendar tu visita exclusiva.\n\n#LeRoyResidence #VentaPropiedades #LujoChile #RealEstateChile #${p.location.split(',')[0].replace(/\s/g, '')} #ReelsRealEstate\n\n🔗 Ver más detalles: ${window.location.origin}/?property=${p.id}`;
                     navigator.clipboard.writeText(text);
                     alert('Caption para Reel copiado');
                   }}

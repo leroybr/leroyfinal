@@ -1,6 +1,6 @@
 import React from 'react';
 import { Property, ListingType, PropertyType } from '../types';
-import { MapPin, ArrowLeft, Bed, Bath, Car, Maximize, Home, Building, LandPlot, Trees } from 'lucide-react';
+import { MapPin, ArrowLeft, Bed, Bath, Car, Maximize, Home, Building, LandPlot, Trees, Warehouse, Store } from 'lucide-react';
 import { COMMUNES } from '../constants';
 
 interface ListingViewProps {
@@ -153,6 +153,20 @@ const ListingView: React.FC<ListingViewProps> = ({
               <Trees size={11} />
               Parcelas
             </button>
+            <button 
+              onClick={() => onToggleType(PropertyType.WAREHOUSE)}
+              className={`flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.2em] transition-all whitespace-nowrap pb-0.5 border-b-2 ${selectedType === PropertyType.WAREHOUSE ? 'border-leroy-orange text-leroy-black' : 'border-transparent text-gray-400 hover:text-leroy-black'}`}
+            >
+              <Warehouse size={11} />
+              Bodegas
+            </button>
+            <button 
+              onClick={() => onToggleType(PropertyType.COMMERCIAL)}
+              className={`flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.2em] transition-all whitespace-nowrap pb-0.5 border-b-2 ${selectedType === PropertyType.COMMERCIAL ? 'border-leroy-orange text-leroy-black' : 'border-transparent text-gray-400 hover:text-leroy-black'}`}
+            >
+              <Store size={11} />
+              Locales Comerciales
+            </button>
           </div>
 
           {/* Right: Clear filters button */}
@@ -168,7 +182,7 @@ const ListingView: React.FC<ListingViewProps> = ({
       </div>
 
       {/* Grid Section */}
-      <div className="py-2.5 px-6 max-w-7xl mx-auto">
+      <div className="py-2.5 pb-24 md:pb-28 px-6 max-w-7xl mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-3.5">
             {filteredProperties.map((p) => {
               const landMode = isLand(p.type);
@@ -205,18 +219,24 @@ const ListingView: React.FC<ListingViewProps> = ({
                       <div className="flex gap-2.5 text-gray-600">
                         {!landMode && (
                           <>
-                            <div className="flex items-center gap-1" title="Dormitorios">
-                              <Bed size={13} className={textColor} />
-                              <span className="text-[9.5px] font-bold">{p.bedrooms}</span>
-                            </div>
-                            <div className="flex items-center gap-1" title="Baños">
-                              <Bath size={13} className={textColor} />
-                              <span className="text-[9.5px] font-bold">{p.bathrooms}</span>
-                            </div>
-                            <div className="flex items-center gap-1" title="Estacionamientos">
-                              <Car size={13} className={textColor} />
-                              <span className="text-[9.5px] font-bold">{p.parking}</span>
-                            </div>
+                            {p.bedrooms > 0 && (
+                              <div className="flex items-center gap-1" title="Dormitorios">
+                                <Bed size={13} className={textColor} />
+                                <span className="text-[9.5px] font-bold">{p.bedrooms}</span>
+                              </div>
+                            )}
+                            {p.bathrooms > 0 && (
+                              <div className="flex items-center gap-1" title="Baños">
+                                <Bath size={13} className={textColor} />
+                                <span className="text-[9.5px] font-bold">{p.bathrooms}</span>
+                              </div>
+                            )}
+                            {p.parking !== undefined && p.parking > 0 && (
+                              <div className="flex items-center gap-1" title="Estacionamientos">
+                                <Car size={13} className={textColor} />
+                                <span className="text-[9.5px] font-bold">{p.parking}</span>
+                              </div>
+                            )}
                           </>
                         )}
                         <div className="flex items-center gap-1" title="Superficie">

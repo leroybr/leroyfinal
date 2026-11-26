@@ -2,7 +2,9 @@ export enum PropertyType {
   HOUSE = 'Casa',
   APARTMENT = 'Departamento',
   LAND = 'Terreno',
-  PARCEL = 'Parcela'
+  PARCEL = 'Parcela',
+  WAREHOUSE = 'Bodegas',
+  COMMERCIAL = 'Locales Comerciales'
 }
 
 export enum ListingType {
@@ -17,6 +19,7 @@ export interface PropertyCategoryImage {
 
 export interface Property {
   id: string;
+  code?: string;
   title: string;
   subtitle: string;
   location: string;
